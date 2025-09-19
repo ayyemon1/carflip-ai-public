@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CarFlip AI — Mon's Assistant</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>CarFlip AI — Mon's Assistant</h1>
+    <p class="sub">Ethical listing copy, pricing cues, and lead replies — powered by Gemini.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1) Price & Listing Copy</h2>
+      <form id="priceForm">
+        <div class="grid">
+          <label>Year <input name="year" required></label>
+          <label>Make <input name="make" required></label>
+          <label>Model <input name="model" required></label>
+          <label>Trim <input name="trim"></label>
+          <label>Engine <input name="engine"></label>
+          <label>Drivetrain <input name="drivetrain"></label>
+          <label>Mileage <input name="mileage" required></label>
+          <label>ZIP (market context) <input name="zip"></label>
+          <label>Condition
+            <select name="condition">
+              <option>Excellent</option>
+              <option>Good</option>
+              <option>Fair</option>
+              <option>Needs Work</option>
+            </select>
+          </label>
+        </div>
+        <label>Recent maintenance <textarea name="maintenance" rows="2"></textarea></label>
+        <label>Known issues (be honest) <textarea name="issues" rows="2"></textarea></label>
+        <label>Extras/notes <textarea name="notes" rows="2"></textarea></label>
+        <div class="actions">
+          <button type="submit">Generate Pricing & Copy</button>
+          <button type="button" id="saveDraft">Save Draft (Local)</button>
+          <button type="button" id="loadDraft">Load Draft</button>
+        </div>
+      </form>
+      <pre id="priceOut" class="output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>2) Lead Reply Wizard</h2>
+      <form id="leadForm">
+        <div class="grid">
+          <label>Listing title <input name="title" placeholder="2014 Chrysler 200 Touring"></label>
+          <label>Price <input name="price" placeholder="2800"></label>
+        </div>
+        <label>Buyer message <textarea name="message" rows="3" required placeholder="Is this still available?"></textarea></label>
+        <div class="actions">
+          <button type="submit">Generate Replies</button>
+        </div>
+      </form>
+      <pre id="leadOut" class="output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>3) Inspection Checklist (Print-Friendly)</h2>
+      <form id="checkForm">
+        <div class="grid">
+          <label>Year <input name="year" required></label>
+          <label>Make <input name="make" required></label>
+          <label>Model <input name="model" required></label>
+          <label>Trim <input name="trim"></label>
+        </div>
+        <div class="actions">
+          <button type="submit">Generate Checklist</button>
+        </div>
+      </form>
+      <pre id="checkOut" class="output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>4) Bilingual Listing (EN/ES)</h2>
+      <form id="esForm">
+        <div class="grid">
+          <label>Year <input name="year" required></label>
+          <label>Make <input name="make" required></label>
+          <label>Model <input name="model" required></label>
+          <label>Mileage <input name="mileage" required></label>
+          <label>Condition <input name="condition" placeholder="Good, runs strong"></label>
+        </div>
+        <label>Notes <textarea name="notes" rows="2" placeholder="Cold A/C, clean title, recent tune-up"></textarea></label>
+        <div class="actions">
+          <button type="submit">Generate EN/ES Copy</button>
+        </div>
+      </form>
+      <pre id="esOut" class="output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>5) Photo Captions</h2>
+      <form id="capForm">
+        <div class="grid">
+          <label>Year <input name="year" required></label>
+          <label>Make <input name="make" required></label>
+          <label>Model <input name="model" required></label>
+        </div>
+        <div class="actions">
+          <button type="submit">Generate Captions</button>
+        </div>
+      </form>
+      <pre id="capOut" class="output"></pre>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built with Google Gemini in Mon's ethical sales style. Disclose issues. Be fair. Respect buyers.</p>
+  </footer>
+
+  <script>
+    const API_BASE = 'http://localhost:8080/api';
+
+    async function postJSON(path, body) {
+      const res = await fetch(API_BASE + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Request failed');
+      return data;
+    }
+
+    // 1) Pricing & Copy
+    document.getElementById('priceForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const data = Object.fromEntries(fd.entries());
+      const out = document.getElementById('priceOut');
+      out.textContent = 'Thinking...';
+      try {
+        const resp = await postJSON('/generate', { task: 'price-and-copy', data });
+        out.textContent = resp.text;
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+      }
+    });
+
+    document.getElementById('saveDraft').addEventListener('click', () => {
+      const fd = new FormData(document.getElementById('priceForm'));
+      const data = Object.fromEntries(fd.entries());
+      localStorage.setItem('carflip_draft', JSON.stringify(data));
+      alert('Draft saved locally.');
+    });
+    document.getElementById('loadDraft').addEventListener('click', () => {
+      const raw = localStorage.getItem('carflip_draft');
+      if (!raw) return alert('No draft saved yet.');
+      const data = JSON.parse(raw);
+      const form = document.getElementById('priceForm');
+      Object.keys(data).forEach(k => { if (form.elements[k]) form.elements[k].value = data[k]; });
+      alert('Draft loaded.');
+    });
+
+    // 2) Lead Reply
+    document.getElementById('leadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const data = Object.fromEntries(fd.entries());
+      const out = document.getElementById('leadOut');
+      out.textContent = 'Drafting replies...';
+      try {
+        const resp = await postJSON('/generate', { task: 'lead-reply', data });
+        out.textContent = resp.text;
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+      }
+    });
+
+    // 3) Checklist
+    document.getElementById('checkForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const data = Object.fromEntries(fd.entries());
+      const out = document.getElementById('checkOut');
+      out.textContent = 'Building checklist...';
+      try {
+        const resp = await postJSON('/generate', { task: 'condition-checklist', data });
+        out.textContent = resp.text;
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+      }
+    });
+
+    // 4) Spanish Copy
+    document.getElementById('esForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const data = Object.fromEntries(fd.entries());
+      const out = document.getElementById('esOut');
+      out.textContent = 'Writing EN/ES copy...';
+      try {
+        const resp = await postJSON('/generate', { task: 'spanish-copy', data });
+        out.textContent = resp.text;
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+      }
+    });
+
+    // 5) Captions
+    document.getElementById('capForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const data = Object.fromEntries(fd.entries());
+      const out = document.getElementById('capOut');
+      out.textContent = 'Writing captions...';
+      try {
+        const resp = await postJSON('/generate', { task: 'image-captions', data });
+        out.textContent = resp.text;
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
